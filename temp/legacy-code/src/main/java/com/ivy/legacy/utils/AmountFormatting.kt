@@ -1,6 +1,8 @@
 package com.ivy.legacy.utils
 
 import com.ivy.wallet.domain.data.IvyCurrency
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import kotlin.math.abs
@@ -45,8 +47,24 @@ fun localGroupingSeparator(): String {
     return DecimalFormatSymbols.getInstance().groupingSeparator.toString()
 }
 
+/**
+ * Eliminates IEEE-754 negative zero (`-0.0`) and sub-cent floating-point dust
+ * (such as `-1.77e-15` or `-0.001` at 2 decimals) so balances never display `-0` or `-0.00`.
+ */
+fun Double.normalizeZero(digits: Int = 2): Double {
+    if (!isFinite()) return this
+    if (this == 0.0) return 0.0
+    val rounded = BigDecimal.valueOf(this).setScale(digits, RoundingMode.HALF_UP)
+    return if (rounded.compareTo(BigDecimal.ZERO) == 0) 0.0 else this
+}
+
+fun Double.normalizeZero(currency: IvyCurrency?): Double {
+    val digits = if (currency?.isCrypto == true) 9 else 2
+    return normalizeZero(digits)
+}
+
 // Display Formatting
-fun Double.format(digits: Int) = "%.${digits}f".format(this)
+fun Double.format(digits: Int) = "%.${digits}f".format(this.normalizeZero(digits))
 
 fun Double.format(currencyCode: String): String {
     return this.format(IvyCurrency.fromCode(currencyCode))
@@ -73,9 +91,10 @@ fun Double.format(currency: IvyCurrency?): String {
 }
 
 fun Double.formatCrypto(): String {
+    val normalized = this.normalizeZero(9)
     val pattern = "###,###,##0.${"0".repeat(9)}"
     val format = DecimalFormat(pattern)
-    val numberStringWithZeros = format.format(this)
+    val numberStringWithZeros = format.format(normalized)
 
     var lastTrailingZeroIndex: Int? = null
     for (i in numberStringWithZeros.lastIndex.downTo(0)) {
@@ -86,26 +105,28 @@ fun Double.formatCrypto(): String {
         }
     }
 
-    return if (lastTrailingZeroIndex != null) {
+    val trimmed = if (lastTrailingZeroIndex != null) {
         numberStringWithZeros.substring(0, lastTrailingZeroIndex)
     } else {
         numberStringWithZeros
     }
+    return if (trimmed == "-0" || trimmed == "-") "0" else trimmed
 }
 
-private fun Double.formatFIAT(): String = DecimalFormat("#,##0.00").format(this)
+private fun Double.formatFIAT(): String = DecimalFormat("#,##0.00").format(this.normalizeZero(2))
 
 fun shortenAmount(amount: Double): String {
+    val normalized = amount.normalizeZero(2)
     return when {
-        abs(amount) >= MILLION -> {
-            formatShortenedNumber(amount / MILLION, "m")
+        abs(normalized) >= MILLION -> {
+            formatShortenedNumber(normalized / MILLION, "m")
         }
 
-        abs(amount) >= THOUSAND -> {
-            formatShortenedNumber(amount / THOUSAND, "k")
+        abs(normalized) >= THOUSAND -> {
+            formatShortenedNumber(normalized / THOUSAND, "k")
         }
 
-        else -> amount.toString()
+        else -> if (normalized == 0.0) "0" else normalized.toString()
     }
 }
 
@@ -150,10 +171,11 @@ fun decimalPartFormatted(currency: String, value: Double): String {
 }
 
 private fun decimalPartFormattedFIAT(value: Double): String {
-    return DecimalFormat(".00").format(value)
+    val absNormalized = abs(value.normalizeZero(2))
+    return DecimalFormat(".00").format(absNormalized)
         .split(localDecimalSeparator())
         .getOrNull(1)
-        ?: value.toString()
+        ?: absNormalized.toString()
             .split(localDecimalSeparator())
             .getOrNull(1)
         ?: "null"
@@ -200,9 +222,11 @@ toInt on numbers in the range (-1.0, 0.0) (exclusive of boundaries) will produce
 So, this function append negative sign in that case
  */
 fun integerPartFormatted(value: Double): String {
-    val preciseValue = value.toBigDecimal()
+    val normalized = value.normalizeZero(2)
+    if (normalized == 0.0) return "0"
+    val preciseValue = BigDecimal.valueOf(normalized)
     val formattedValue = DecimalFormat("###,###").format(preciseValue.toInt())
-    return if (value > -1.0 && value < 0.0) {
+    return if (normalized > -1.0 && normalized < 0.0) {
         "-$formattedValue"
     } else {
         formattedValue

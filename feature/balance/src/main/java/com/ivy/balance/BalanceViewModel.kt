@@ -19,6 +19,7 @@ import com.ivy.wallet.domain.action.wallet.CalcWalletBalanceAct
 import com.ivy.wallet.domain.deprecated.logic.PlannedPaymentsLogic
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import javax.inject.Inject
 
 @Stable
@@ -83,8 +84,9 @@ class BalanceViewModel @Inject constructor(
                     1.0
                 }
             }
-            balanceAfterPlannedPayments =
-                currentBalance + plannedPaymentsAmount
+            balanceAfterPlannedPayments = BigDecimal.valueOf(currentBalance)
+                .add(BigDecimal.valueOf(plannedPaymentsAmount))
+                .toDouble()
         }
     }
 

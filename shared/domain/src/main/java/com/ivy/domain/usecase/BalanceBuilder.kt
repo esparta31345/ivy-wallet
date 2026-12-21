@@ -3,6 +3,7 @@ package com.ivy.domain.usecase
 import com.ivy.data.model.primitive.AssetCode
 import com.ivy.data.model.primitive.NonZeroDouble
 import com.ivy.data.model.primitive.PositiveDouble
+import java.math.BigDecimal
 
 class BalanceBuilder {
 
@@ -19,11 +20,18 @@ class BalanceBuilder {
         transfersIn: Map<AssetCode, PositiveDouble>,
     ) {
         combine(incomes, transfersIn).forEach { (asset, amount) ->
-            NonZeroDouble
-                .from((balance[asset]?.value ?: 0.0) + amount.value)
-                .onRight { newValue ->
-                    balance[asset] = newValue
-                }
+            val sum = BigDecimal.valueOf(balance[asset]?.value ?: 0.0)
+                .add(BigDecimal.valueOf(amount.value))
+                .stripTrailingZeros()
+            if (sum.compareTo(BigDecimal.ZERO) == 0) {
+                balance.remove(asset)
+            } else {
+                NonZeroDouble
+                    .from(sum.toDouble())
+                    .onRight { newValue ->
+                        balance[asset] = newValue
+                    }
+            }
         }
     }
 
@@ -38,17 +46,21 @@ class BalanceBuilder {
         transfersOut: Map<AssetCode, PositiveDouble>,
     ) {
         combine(expenses, transfersOut).forEach { (asset, amount) ->
-            val sub = (balance[asset]?.value ?: 0.0) - amount.value
-            NonZeroDouble
-                .from(sub)
-                .onLeft {
-                    if (sub == 0.0) {
+            val sub = BigDecimal.valueOf(balance[asset]?.value ?: 0.0)
+                .subtract(BigDecimal.valueOf(amount.value))
+                .stripTrailingZeros()
+            if (sub.compareTo(BigDecimal.ZERO) == 0) {
+                balance.remove(asset)
+            } else {
+                NonZeroDouble
+                    .from(sub.toDouble())
+                    .onLeft {
                         balance.remove(asset)
                     }
-                }
-                .onRight { newValue ->
-                    balance[asset] = newValue
-                }
+                    .onRight { newValue ->
+                        balance[asset] = newValue
+                    }
+            }
         }
     }
 
@@ -64,11 +76,14 @@ class BalanceBuilder {
     ): Map<AssetCode, PositiveDouble> {
         val c = a.toMutableMap()
         b.forEach { (asset, amount) ->
-            c.merge(asset, amount) { b, c ->
+            c.merge(asset, amount) { first, second ->
+                val exactSum = BigDecimal.valueOf(first.value)
+                    .add(BigDecimal.valueOf(second.value))
+                    .toDouble()
                 PositiveDouble
-                    .from(b.value + c.value)
+                    .from(exactSum)
                     .fold(
-                        ifLeft = { c },
+                        ifLeft = { second },
                         ifRight = { it }
                     )
             }

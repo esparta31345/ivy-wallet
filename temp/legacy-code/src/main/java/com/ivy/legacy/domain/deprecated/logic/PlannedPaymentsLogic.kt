@@ -20,6 +20,7 @@ import com.ivy.legacy.datamodel.temp.toLegacyDomain
 import com.ivy.legacy.utils.ioThread
 import com.ivy.wallet.domain.deprecated.logic.currency.ExchangeRatesLogic
 import com.ivy.wallet.domain.deprecated.logic.currency.sumByDoublePlannedInBaseCurrency
+import java.math.BigDecimal
 import javax.inject.Inject
 
 @Deprecated("Migrate to FP Style")
@@ -45,19 +46,21 @@ class PlannedPaymentsLogic @Inject constructor(
         return transactionDao.findAllDueToBetween(
             startDate = range.from(),
             endDate = range.to()
-        ).sumOf {
-            val amount = exchangeRatesLogic.amountBaseCurrency(
-                transaction = it.toLegacyDomain(),
-                baseCurrency = baseCurrency,
-                accounts = accounts.map { it.toLegacyDomain() }
+        ).fold(BigDecimal.ZERO) { acc, trn ->
+            val amount = BigDecimal.valueOf(
+                exchangeRatesLogic.amountBaseCurrency(
+                    transaction = trn.toLegacyDomain(),
+                    baseCurrency = baseCurrency,
+                    accounts = accounts.map { it.toLegacyDomain() }
+                )
             )
 
-            when (it.type) {
-                TransactionType.INCOME -> amount
-                TransactionType.EXPENSE -> -amount
-                TransactionType.TRANSFER -> 0.0
+            when (trn.type) {
+                TransactionType.INCOME -> acc.add(amount)
+                TransactionType.EXPENSE -> acc.subtract(amount)
+                TransactionType.TRANSFER -> acc
             }
-        }
+        }.toDouble()
     }
 
     suspend fun oneTime(): List<PlannedPaymentRule> {

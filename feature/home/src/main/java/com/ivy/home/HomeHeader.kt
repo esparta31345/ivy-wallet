@@ -44,6 +44,7 @@ import com.ivy.legacy.utils.drawColoredShadow
 import com.ivy.legacy.utils.format
 import com.ivy.legacy.utils.horizontalSwipeListener
 import com.ivy.legacy.utils.isNotNullOrBlank
+import com.ivy.legacy.utils.normalizeZero
 import com.ivy.legacy.utils.rememberInteractionSource
 import com.ivy.legacy.utils.rememberSwipeListenerState
 import com.ivy.legacy.utils.springBounce
@@ -60,7 +61,9 @@ import com.ivy.wallet.ui.theme.components.BalanceRow
 import com.ivy.wallet.ui.theme.components.BalanceRowMini
 import com.ivy.wallet.ui.theme.components.IvyIcon
 import com.ivy.wallet.ui.theme.components.IvyOutlinedButton
+import com.ivy.wallet.domain.data.IvyCurrency
 import com.ivy.wallet.ui.theme.wallet.AmountCurrencyB1
+import java.math.BigDecimal
 import kotlin.math.absoluteValue
 
 @ExperimentalAnimationApi
@@ -264,7 +267,10 @@ fun CashFlowInfo(
             onHiddenIncomeClick = onHiddenIncomeClick
         )
 
-        val cashflow = monthlyIncome - monthlyExpenses
+        val cashflow = BigDecimal.valueOf(monthlyIncome)
+            .subtract(BigDecimal.valueOf(monthlyExpenses))
+            .toDouble()
+            .normalizeZero(IvyCurrency.fromCode(currency))
         if (cashflow != 0.0 && !hideBalance) {
             Spacer(Modifier.height(12.dp))
 

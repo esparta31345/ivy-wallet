@@ -20,8 +20,10 @@ import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.legacy.IvyWalletComponentPreview
 import com.ivy.legacy.utils.format
+import com.ivy.legacy.utils.normalizeZero
 import com.ivy.legacy.utils.shortenAmount
 import com.ivy.legacy.utils.shouldShortAmount
+import com.ivy.wallet.domain.data.IvyCurrency
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 @Composable
@@ -97,11 +99,17 @@ fun BalanceRow(
     shortenBigNumbers: Boolean = false,
     doubleRowDisplay: Boolean = false,
 ) {
-    val shortAmount = shortenBigNumbers && shouldShortAmount(balance)
-    val integerPartFormatted = if (shortAmount) {
-        shortenAmount(balance)
+    val normalizedBalance = balance.normalizeZero(IvyCurrency.fromCode(currency))
+    val effectivePrefix = if (normalizedBalance == 0.0 && balanceAmountPrefix == "-") {
+        null
     } else {
-        balance.format(currency)
+        balanceAmountPrefix
+    }
+    val shortAmount = shortenBigNumbers && shouldShortAmount(normalizedBalance)
+    val integerPartFormatted = if (shortAmount) {
+        shortenAmount(normalizedBalance)
+    } else {
+        normalizedBalance.format(currency)
     }
 
     Column(
@@ -124,7 +132,7 @@ fun BalanceRow(
             if (!doubleRowDisplay) {
                 val balanceText = when {
                     hiddenMode -> "****"
-                    balanceAmountPrefix != null -> "$balanceAmountPrefix$integerPartFormatted"
+                    effectivePrefix != null -> "$effectivePrefix$integerPartFormatted"
                     else -> integerPartFormatted
                 }
 
@@ -159,7 +167,7 @@ fun BalanceRow(
                 Text(
                     text = when {
                         hiddenMode -> "****"
-                        balanceAmountPrefix != null -> "$balanceAmountPrefix$integerPartFormatted"
+                        effectivePrefix != null -> "$effectivePrefix$integerPartFormatted"
                         else -> integerPartFormatted
                     },
                     style = if (balanceFontSize == null) {

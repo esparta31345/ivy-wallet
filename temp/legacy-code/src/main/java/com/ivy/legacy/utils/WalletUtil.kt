@@ -1,19 +1,23 @@
 package com.ivy.legacy.utils
 
+import java.math.BigDecimal
+
 fun balancePrefix(
     income: Double,
     expenses: Double
 ): String? {
+    val cleanIncome = income.normalizeZero(2)
+    val cleanExpenses = expenses.normalizeZero(2)
     return when {
-        expenses != 0.0 && income != 0.0 -> {
+        cleanExpenses != 0.0 && cleanIncome != 0.0 -> {
             null
         }
 
-        expenses < 0.0 && income == 0.0 -> {
+        cleanExpenses < 0.0 && cleanIncome == 0.0 -> {
             "-"
         }
 
-        income > 0.0 && expenses == 0.0 -> {
+        cleanIncome > 0.0 && cleanExpenses == 0.0 -> {
             "+"
         }
 
@@ -25,10 +29,13 @@ fun compactBalancePrefix(
     income: Double = 0.0,
     expenses: Double = 0.0
 ): String {
-    val balance = income - expenses
+    val balance = BigDecimal.valueOf(income)
+        .subtract(BigDecimal.valueOf(expenses))
+        .toDouble()
+        .normalizeZero(2)
     return when {
-        balance > 0 -> "+"
-        balance < 0 -> "-"
+        balance > 0.0 -> "+"
+        balance < 0.0 -> "-"
         else -> ""
     }
 }

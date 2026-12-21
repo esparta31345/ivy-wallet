@@ -25,6 +25,7 @@ import com.ivy.base.time.TimeConverter
 import com.ivy.base.time.TimeProvider
 import com.ivy.domain.AppStarter
 import com.ivy.legacy.data.model.toCloseTimeRange
+import com.ivy.legacy.utils.normalizeZero
 import com.ivy.legacy.utils.shortenAmount
 import com.ivy.wallet.domain.action.account.AccountsAct
 import com.ivy.wallet.domain.action.settings.SettingsAct
@@ -53,10 +54,11 @@ class WalletBalanceWidget(
     @Composable
     fun formatBalance(balance: Double): String {
         val formattedBalance = remember(balance) {
-            if (abs(balance) < THOUSAND) {
-                DecimalFormat("###,###.##").format(balance)
+            val cleanBalance = balance.normalizeZero(2)
+            if (abs(cleanBalance) < THOUSAND) {
+                DecimalFormat("###,##0.##").format(cleanBalance)
             } else {
-                shortenAmount(balance)
+                shortenAmount(cleanBalance)
             }
         }
         return formattedBalance

@@ -23,6 +23,7 @@ import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.utils.amountToDoubleOrNull
+import com.ivy.legacy.utils.evaluateBigDecimalExpression
 import com.ivy.legacy.utils.format
 import com.ivy.legacy.utils.formatInputAmount
 import com.ivy.legacy.utils.localDecimalSeparator
@@ -33,7 +34,6 @@ import com.ivy.wallet.ui.theme.Red
 import com.ivy.wallet.ui.theme.modal.IvyModal
 import com.ivy.wallet.ui.theme.modal.ModalSet
 import com.ivy.wallet.ui.theme.modal.ModalTitle
-import com.notkamui.keval.Keval
 import java.util.UUID
 
 @SuppressLint("ComposeModifierMissing")
@@ -193,50 +193,43 @@ fun Char.isOperator(): Boolean = when (this) {
 }
 
 private fun formatExpression(expression: String, currency: String): String {
-    var formattedExpression = expression
+    val separators = setOf('(', ')', '÷', '×', '−', '+')
+    val result = StringBuilder(expression.length)
+    val token = StringBuilder()
 
-    expression
-        .split("(", ")", "÷", "×", "−", "+")
-        .ifEmpty {
-            // handle only number expression formatting
-            listOf(expression)
+    fun flushToken() {
+        if (token.isEmpty()) return
+        val part = token.toString()
+        token.setLength(0)
+        val numberPart = part.amountToDoubleOrNull()
+        val formattedPart = if (numberPart != null) {
+            formatInputAmount(
+                currency = currency,
+                amount = part,
+                newSymbol = ""
+            )
+        } else {
+            null
         }
-        .forEach { part ->
-            val numberPart = part.amountToDoubleOrNull()
-            if (numberPart != null) {
-                val formattedPart = formatInputAmount(
-                    currency = currency,
-                    amount = part,
-                    newSymbol = ""
-                )
+        result.append(formattedPart ?: part)
+    }
 
-                if (formattedPart != null) {
-                    formattedExpression = formattedExpression.replace(part, formattedPart)
-                }
-            }
+    for (ch in expression) {
+        if (ch in separators) {
+            flushToken()
+            result.append(ch)
+        } else {
+            token.append(ch)
         }
-
-    return formattedExpression
+    }
+    flushToken()
+    return result.toString()
 }
 
 private fun calculate(expression: String): Double? {
-    return try {
-        // Keval doesn't support negative numbers, so we add a zero in front of the expression
-        val expression = buildString {
-            for (char in expression) {
-                when (char) {
-                    '÷' -> this.append('/')
-                    '×' -> this.append('*')
-                    '−' -> this.append('-')
-                    else -> this.append(char)
-                }
-            }
-        }
-        val modifiedExpression = if (expression.startsWith("-")) "0$expression" else expression
-        Keval.eval(modifiedExpression.normalizeExpression())
-    } catch (e: Exception) {
-        null
-    }
+    val result = evaluateBigDecimalExpression(expression.normalizeExpression()) ?: return null
+    val asDouble = result.toDouble()
+    return if (asDouble == 0.0) 0.0 else asDouble
 }
 
 @Preview

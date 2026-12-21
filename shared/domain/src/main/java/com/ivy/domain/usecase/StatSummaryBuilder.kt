@@ -5,6 +5,7 @@ import com.ivy.data.model.primitive.AssetCode
 import com.ivy.data.model.primitive.NonNegativeInt
 import com.ivy.data.model.primitive.PositiveDouble
 import com.ivy.domain.model.StatSummary
+import java.math.BigDecimal
 
 class StatSummaryBuilder {
     private var count = 0
@@ -14,9 +15,10 @@ class StatSummaryBuilder {
         count++
         val asset = value.asset
         // Because it might overflow
-        PositiveDouble.from(
-            (values[asset]?.value ?: 0.0) + value.amount.value
-        ).onRight { newValue ->
+        val exactSum = BigDecimal.valueOf(values[asset]?.value ?: 0.0)
+            .add(BigDecimal.valueOf(value.amount.value))
+            .toDouble()
+        PositiveDouble.from(exactSum).onRight { newValue ->
             values[asset] = newValue
         }
     }

@@ -296,6 +296,92 @@ class BalanceBuilderTest {
             expected = mapOf(
                 EUR to nonZeroDouble(40.0)
             )
+        ),
+        DecimalZeroCancellationPointOnePointTwo(
+            values = AccountStats(
+                income = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(0.10))
+                ),
+                transfersIn = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(0.20))
+                ),
+                expense = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(0.30))
+                ),
+                transfersOut = StatSummary(
+                    trnCount = NonNegativeInt.Zero,
+                    values = emptyMap()
+                ),
+            ),
+            expected = emptyMap()
+        ),
+        DecimalZeroCancellationTenTenFiveTwenty(
+            values = AccountStats(
+                income = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(10.10))
+                ),
+                transfersIn = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(5.20))
+                ),
+                expense = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(15.30))
+                ),
+                transfersOut = StatSummary(
+                    trnCount = NonNegativeInt.Zero,
+                    values = emptyMap()
+                ),
+            ),
+            expected = emptyMap()
+        ),
+        DecimalZeroCancellationHundredSplit(
+            values = AccountStats(
+                income = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(100.00))
+                ),
+                transfersIn = StatSummary(
+                    trnCount = NonNegativeInt.Zero,
+                    values = emptyMap()
+                ),
+                expense = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(33.33))
+                ),
+                transfersOut = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(66.67))
+                ),
+            ),
+            expected = emptyMap()
+        ),
+        DecimalExactSumNineteenNinetyNinePlusCent(
+            values = AccountStats(
+                income = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(19.99))
+                ),
+                transfersIn = StatSummary(
+                    trnCount = count(1),
+                    values = mapOf(USD to positiveDouble(0.01))
+                ),
+                expense = StatSummary(
+                    trnCount = NonNegativeInt.Zero,
+                    values = emptyMap()
+                ),
+                transfersOut = StatSummary(
+                    trnCount = NonNegativeInt.Zero,
+                    values = emptyMap()
+                ),
+            ),
+            expected = mapOf(
+                USD to nonZeroDouble(20.0)
+            )
         )
     }
 

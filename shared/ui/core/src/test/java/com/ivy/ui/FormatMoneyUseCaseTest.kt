@@ -97,6 +97,41 @@ class FormatMoneyUseCaseTest {
             locale = Locale.GERMAN,
             expectedOutput = "1,23b"
         ),
+        NEG_ZERO_SHOW_DECIMAL(
+            amount = -0.0,
+            showDecimal = true,
+            shortenAmount = false,
+            locale = Locale.ENGLISH,
+            expectedOutput = "0.00"
+        ),
+        NEG_ZERO_HIDE_DECIMAL(
+            amount = -0.0,
+            showDecimal = false,
+            shortenAmount = false,
+            locale = Locale.ENGLISH,
+            expectedOutput = "0"
+        ),
+        NEG_SUB_CENT_DUST_SHOW_DECIMAL(
+            amount = -0.001,
+            showDecimal = true,
+            shortenAmount = false,
+            locale = Locale.ENGLISH,
+            expectedOutput = "0.00"
+        ),
+        NEG_EPSILON_SHOW_DECIMAL(
+            amount = -1.7763568394002505E-15,
+            showDecimal = true,
+            shortenAmount = false,
+            locale = Locale.ENGLISH,
+            expectedOutput = "0.00"
+        ),
+        NEG_EPSILON_HIDE_DECIMAL(
+            amount = -1.7763568394002505E-15,
+            showDecimal = false,
+            shortenAmount = false,
+            locale = Locale.ENGLISH,
+            expectedOutput = "0"
+        ),
     }
 
     private lateinit var formatMoneyUseCase: FormatMoneyUseCase

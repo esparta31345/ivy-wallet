@@ -19,9 +19,9 @@ import com.ivy.legacy.datamodel.temp.toDomain
 import com.ivy.wallet.domain.action.viewmodel.account.AccountDataAct
 import com.ivy.wallet.domain.pure.data.ClosedTimeRange
 import kotlinx.collections.immutable.toImmutableList
+import java.math.BigDecimal
+import java.math.RoundingMode
 import javax.inject.Inject
-import kotlin.math.abs
-import kotlin.math.absoluteValue
 
 @Deprecated("Migrate to FP Style")
 class WalletAccountLogic @Inject constructor(
@@ -43,18 +43,27 @@ class WalletAccountLogic @Inject constructor(
         isFiat: Boolean? = null,
         trnIsSyncedFlag: Boolean = false, // TODO: Remove this once Bank Integration trn sync is properly implemented
     ) {
-        val ab = actualBalance ?: calculateAccountBalance(account)
-        val diff = ab - newBalance
-
-        val finalDiff = if (isFiat == true && abs(diff) < 0.009) 0.0 else diff
+        val ab = BigDecimal.valueOf(actualBalance ?: calculateAccountBalance(account))
+        val target = BigDecimal.valueOf(newBalance)
+        val rawDiff = ab.subtract(target)
+        val normalizedDiff = if (isFiat == true) {
+            rawDiff.setScale(2, RoundingMode.HALF_UP)
+        } else {
+            rawDiff
+        }
+        val finalDiff = if (normalizedDiff.abs() < BigDecimal("0.000000001")) {
+            BigDecimal.ZERO
+        } else {
+            normalizedDiff
+        }
         when {
-            finalDiff < 0 -> {
+            finalDiff.compareTo(BigDecimal.ZERO) < 0 -> {
                 // add income
                 Transaction(
                     type = TransactionType.INCOME,
                     title = adjustTransactionTitle,
-                    amount = diff.absoluteValue.toBigDecimal(),
-                    toAmount = diff.absoluteValue.toBigDecimal(),
+                    amount = finalDiff.abs(),
+                    toAmount = finalDiff.abs(),
                     dateTime = timeProvider.utcNow(),
                     accountId = account.id,
                     isSynced = trnIsSyncedFlag
@@ -63,13 +72,13 @@ class WalletAccountLogic @Inject constructor(
                 }
             }
 
-            finalDiff > 0 -> {
+            finalDiff.compareTo(BigDecimal.ZERO) > 0 -> {
                 // add expense
                 Transaction(
                     type = TransactionType.EXPENSE,
                     title = adjustTransactionTitle,
-                    amount = diff.absoluteValue.toBigDecimal(),
-                    toAmount = diff.absoluteValue.toBigDecimal(),
+                    amount = finalDiff.abs(),
+                    toAmount = finalDiff.abs(),
                     dateTime = timeProvider.utcNow(),
                     accountId = account.id,
                     isSynced = trnIsSyncedFlag
@@ -108,7 +117,8 @@ class WalletAccountLogic @Inject constructor(
     ): Double =
         upcoming(account, range = range)
             .filterIsInstance<Income>()
-            .sumOf { it.getValue().toDouble() }
+            .fold(BigDecimal.ZERO) { acc, trn -> acc.add(trn.getValue()) }
+            .toDouble()
 
     suspend fun calculateUpcomingExpenses(
         account: Account,
@@ -116,7 +126,8 @@ class WalletAccountLogic @Inject constructor(
     ): Double =
         upcoming(account = account, range = range)
             .filterIsInstance<Expense>()
-            .sumOf { it.getValue().toDouble() }
+            .fold(BigDecimal.ZERO) { acc, trn -> acc.add(trn.getValue()) }
+            .toDouble()
 
     suspend fun calculateOverdueIncome(
         account: Account,
@@ -124,7 +135,8 @@ class WalletAccountLogic @Inject constructor(
     ): Double =
         overdue(account, range = range)
             .filterIsInstance<Income>()
-            .sumOf { it.getValue().toDouble() }
+            .fold(BigDecimal.ZERO) { acc, trn -> acc.add(trn.getValue()) }
+            .toDouble()
 
     suspend fun calculateOverdueExpenses(
         account: Account,
@@ -132,7 +144,8 @@ class WalletAccountLogic @Inject constructor(
     ): Double =
         overdue(account, range = range)
             .filterIsInstance<Expense>()
-            .sumOf { it.getValue().toDouble() }
+            .fold(BigDecimal.ZERO) { acc, trn -> acc.add(trn.getValue()) }
+            .toDouble()
 
     suspend fun upcoming(
         account: Account,
